@@ -140,15 +140,6 @@ def main() -> int:
         seen = {line.split("\t")[0] for line in SEEN.read_text().splitlines() if line}
 
     companies = tracker_companies()
-    cand_path = ROOT / "data/reply-candidates.json"
-    known_subjects: set[str] = set()
-    if cand_path.exists():
-        try:
-            existing = json.loads(cand_path.read_text(encoding="utf-8"))
-            arr = existing if isinstance(existing, list) else existing.get("candidates", [])
-            known_subjects = {(c.get("subject") or "").strip() for c in arr}
-        except Exception:
-            known_subjects = set()
     since = (date.today() - timedelta(days=args.days)).strftime("%d-%b-%Y")
 
     M = imaplib.IMAP4_SSL("imap.gmail.com")
@@ -190,7 +181,7 @@ def main() -> int:
             if reason:
                 matched += 1
                 hits.append({"folder": folder, "from": sender, "subject": subject, "reason": reason})
-                if not args.dry_run and subject.strip() not in known_subjects:
+                if not args.dry_run:
                     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as fh:
                         fh.write(f"Subject: {subject}\nFrom: {sender}\n\n{body[:8000]}\n")
                         tmp = fh.name
@@ -198,7 +189,6 @@ def main() -> int:
                                        capture_output=True, text=True)
                     hits[-1]["paste"] = (r.stdout or r.stderr).strip().splitlines()[-1:] or [""]
                     pathlib.Path(tmp).unlink(missing_ok=True)
-                    known_subjects.add(subject.strip())
                     with SEEN.open("a") as fh:
                         fh.write(f"{mid}\t{date.today()}\t{subject[:80]}\t{reason}\n")
             elif not args.dry_run:
