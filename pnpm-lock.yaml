@@ -21,8 +21,8 @@ importers:
         specifier: 1.64.1
         version: 1.64.1
       undici:
-        specifier: ^7.30.1
-        version: 7.30.2
+        specifier: ^8.14.1
+        version: 8.14.1
 
 packages:
 
@@ -52,9 +52,9 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  undici@7.30.2:
-    resolution: {integrity: sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA==}
-    engines: {node: '>=20.18.1'}
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
+    engines: {node: '>=22.19.0'}
 
 snapshots:
 
@@ -74,4 +74,4 @@ snapshots:
     dependencies:
       playwright-core: 1.64.1
 
-  undici@7.30.2: {}
+  undici@8.14.1: {}
