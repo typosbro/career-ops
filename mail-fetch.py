@@ -21,6 +21,7 @@ import email
 import email.policy
 import imaplib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -29,8 +30,9 @@ import tempfile
 from datetime import date, timedelta
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = pathlib.Path((HERE / ".career-ops-data").read_text().strip()) if (HERE / ".career-ops-data").exists() else HERE
-CREDS = pathlib.Path.home() / ".config/msmtp/gmail.apppassword"
+_ENV_ROOT = os.environ.get("CAREER_OPS_ROOT", "").strip()
+ROOT = pathlib.Path(_ENV_ROOT) if _ENV_ROOT else (pathlib.Path((HERE / ".career-ops-data").read_text().strip()) if (HERE / ".career-ops-data").exists() else HERE)
+CREDS = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config") / "msmtp/gmail.apppassword"
 USER = "khasanjonovich@gmail.com"
 SEEN = ROOT / "data/mail-seen.tsv"
 SUMMARY = ROOT / "data/mail-fetch-last.json"
@@ -41,12 +43,17 @@ ATS_DOMAINS = (
     "recruitee.com", "icims.com", "successfactors.com", "jobvite.com", "breezy.hr",
     "rippling.com", "wellfound.com", "hired.com", "gem.com", "eightfold.ai",
     "paradox.ai", "hire.withgoogle.com", "jobs.lever.co", "applytojob.com",
+    # Korean platforms used by tracked applications (2026-12-16)
+    "wantedlab.com", "greetinghr.com", "ninehire.com", "roundhr.com",
 )
 RECRUIT_WORDS = (
     "your application", "your candidacy", "thank you for applying",
     "thanks for applying", "thank you for your interest", "interview",
     "next step", "we regret", "not moving forward", "unfortunately",
     "phone screen", "take-home", "technical task",
+    # Korean application confirmations / results (2026-12-16)
+    "지원이 완료", "지원이 정상적으로", "결과 안내", "서류 전형",
+    "서류 검토", "지원 결과", "새 메시지가 도착", "결과를 알려드립니다",
 )
 # Senders that look like job mail but are newsletters or marketing.
 NOISE_SENDERS = ("ui.dev", "leetcode.com", "substack.com", "medium.com",
@@ -124,7 +131,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if not CREDS.exists():
-        print(json.dumps({"error": "no app password at ~/.config/msmtp/gmail.apppassword"}))
+        print(json.dumps({"error": "no app password at XDG_CONFIG_HOME/msmtp/gmail.apppassword"}))
         return 2
     pw = "".join(CREDS.read_text().split())
 
@@ -133,6 +140,15 @@ def main() -> int:
         seen = {line.split("\t")[0] for line in SEEN.read_text().splitlines() if line}
 
     companies = tracker_companies()
+    cand_path = ROOT / "data/reply-candidates.json"
+    known_subjects: set[str] = set()
+    if cand_path.exists():
+        try:
+            existing = json.loads(cand_path.read_text(encoding="utf-8"))
+            arr = existing if isinstance(existing, list) else existing.get("candidates", [])
+            known_subjects = {(c.get("subject") or "").strip() for c in arr}
+        except Exception:
+            known_subjects = set()
     since = (date.today() - timedelta(days=args.days)).strftime("%d-%b-%Y")
 
     M = imaplib.IMAP4_SSL("imap.gmail.com")
@@ -174,7 +190,7 @@ def main() -> int:
             if reason:
                 matched += 1
                 hits.append({"folder": folder, "from": sender, "subject": subject, "reason": reason})
-                if not args.dry_run:
+                if not args.dry_run and subject.strip() not in known_subjects:
                     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as fh:
                         fh.write(f"Subject: {subject}\nFrom: {sender}\n\n{body[:8000]}\n")
                         tmp = fh.name
@@ -182,6 +198,7 @@ def main() -> int:
                                        capture_output=True, text=True)
                     hits[-1]["paste"] = (r.stdout or r.stderr).strip().splitlines()[-1:] or [""]
                     pathlib.Path(tmp).unlink(missing_ok=True)
+                    known_subjects.add(subject.strip())
                     with SEEN.open("a") as fh:
                         fh.write(f"{mid}\t{date.today()}\t{subject[:80]}\t{reason}\n")
             elif not args.dry_run:

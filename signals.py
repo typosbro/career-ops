@@ -20,13 +20,15 @@ Columns: ts, source, who, said, implied, confidence, verify, status, ref, note
 """
 
 import argparse
+import os
 import csv
 import pathlib
 import sys
 from datetime import date
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = pathlib.Path((HERE / ".career-ops-data").read_text().strip()) if (HERE / ".career-ops-data").exists() else HERE
+_ENV_ROOT = os.environ.get("CAREER_OPS_ROOT", "").strip()
+ROOT = pathlib.Path(_ENV_ROOT) if _ENV_ROOT else (pathlib.Path((HERE / ".career-ops-data").read_text().strip()) if (HERE / ".career-ops-data").exists() else HERE)
 PATH = ROOT / "data/signals.tsv"
 COLS = ["ts", "source", "who", "said", "implied", "confidence", "verify", "status", "ref", "note"]
 SOURCES = {"email", "call", "interview", "posting", "chat", "in-person"}

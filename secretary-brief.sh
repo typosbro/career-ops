@@ -50,7 +50,8 @@ count_replies() {
   ( cd "$HERE" && python3 signals.py list --open 2>&1 | sed -n '1,40p' ) || echo "- signal list failed to run"
   echo
   echo "## 1. Inbox / replies"
-  if [ -f "$HOME/.config/msmtp/gmail.apppassword" ]; then
+  CREDS="${XDG_CONFIG_HOME:-$HOME/.config}/msmtp/gmail.apppassword"
+  if [ -f "$CREDS" ]; then
     ( cd "$HERE" && timeout 240 python3 mail-fetch.py --days 3 >/dev/null 2>&1 ) || true
     if [ -f "$ROOT/data/mail-fetch-last.json" ]; then
       python3 -c 'import json, sys
